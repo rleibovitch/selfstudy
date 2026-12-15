@@ -134,24 +134,6 @@ button {
   color: #d5e4f7;
 }
 
-.practice em {
-  flex: none;
-  font-style: normal;
-  font-family: Fredoka, Nunito, sans-serif;
-  font-size: 15px;
-  background: #ffe56a;
-  color: #12325f;
-  border-radius: 999px;
-  padding: 8px 10px;
-}
-
-.later {
-  margin: 16px 4px 0;
-  color: #5c6e84;
-  font-weight: 750;
-  font-size: 14px;
-}
-
 .game {
   height: 100dvh;
   max-height: 100dvh;

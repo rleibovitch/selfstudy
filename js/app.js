@@ -12,8 +12,7 @@ const CATALOG = [
           {
             id: "us-capitals",
             title: "US Capitals",
-            detail: "State shapes, a star on the capital, five choices.",
-            balls: 50,
+            detail: "Name the capital in multiple choice",
           },
         ],
       },
@@ -205,7 +204,7 @@ function startGame() {
         </div>
         <button type="button" class="exit" id="exit">Exit</button>
       </div>
-      <p class="tally" aria-live="polite"><strong id="score">0</strong><span>/ 50 balls</span></p>
+      <p class="tally" aria-live="polite"><strong id="score">0</strong><span>/ 50 correct</span></p>
       <div class="tray" id="tray">${pocketMarkup()}</div>
       <p class="how" id="how">A right answer drops a ball.</p>
       <section class="card" id="card">
@@ -246,7 +245,6 @@ function renderHome() {
                 <strong>${practice.title}</strong>
                 <small>${practice.detail}</small>
               </span>
-              <em>${practice.balls} balls</em>
             </button>`,
           )
           .join("");
@@ -268,7 +266,6 @@ function renderHome() {
       <h1>Self-Study</h1>
       <p class="tagline">Practice for the test.</p>
       ${grades}
-      <p class="later">More grades and subjects will show up here.</p>
     </main>`;
 
   app.querySelector('[data-practice="us-capitals"]').addEventListener("click", startGame);
