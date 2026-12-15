@@ -71,15 +71,26 @@ function visualIndexForScore(scoreValue) {
   return row * COLS + col;
 }
 
+function pocketForPlace(place) {
+  const tray = document.querySelector("#tray");
+  return tray.querySelector(`[data-pocket="${visualIndexForScore(place)}"]`);
+}
+
 function fillPocket(pocket, color) {
   if (!pocket) return;
   pocket.classList.add("filled");
   pocket.style.setProperty("--ball", color);
 }
 
-function dropBall(scoreValue) {
+function markMiss(place) {
+  const pocket = pocketForPlace(place);
+  if (!pocket) return;
+  pocket.classList.add("missed");
+}
+
+function dropBall(place) {
   const tray = document.querySelector("#tray");
-  const pocket = tray.querySelector(`[data-pocket="${visualIndexForScore(scoreValue)}"]`);
+  const pocket = pocketForPlace(place);
   const color = BALL;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce || !pocket) {
@@ -158,16 +169,18 @@ function choose(pick, state) {
     else if (button.dataset.capital === pick) button.classList.add("is-wrong");
   }
   const feedback = document.querySelector("#feedback");
+  const place = index + 1;
   if (correct) {
     feedback.textContent = "Yay!";
     feedback.className = "feedback yay";
     score += 1;
     document.querySelector("#score").textContent = String(score);
-    dropBall(score);
+    dropBall(place);
     later(780, advance);
   } else {
     feedback.textContent = `The capital is ${state.capital}.`;
     feedback.className = "feedback miss";
+    markMiss(place);
     later(1700, advance);
   }
 }
