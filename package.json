@@ -1,0 +1,11 @@
+{
+  "name": "selfstudy",
+  "private": true,
+  "description": "Self-study games for practicing for a test",
+  "scripts": {
+    "build:states": "node scripts/build-states.mjs"
+  },
+  "devDependencies": {
+    "topojson-client": "^3.1.0"
+  }
+}
