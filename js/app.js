@@ -381,7 +381,9 @@ function finishMatch() {
   const elapsed = Date.now() - match.started;
   const percent = Math.round((match.hits / match.tries) * 100);
   document.querySelector("#pieces").hidden = true;
+  document.querySelector("#match-how").hidden = true;
   document.querySelector("#match-prompt").hidden = true;
+  document.querySelector("#match-note").hidden = true;
   document.querySelector("#match-done").hidden = false;
   document.querySelector("#match-percent").textContent = String(percent);
   document.querySelector("#match-final-time").textContent = formatTime(elapsed);
@@ -526,7 +528,7 @@ function startMatch() {
     started: Date.now(),
     dragging: null,
   };
-  app.className = "cabinet";
+  app.className = "cabinet match-board";
   app.innerHTML = `
     <main class="game match-game">
       <div class="topbar">
@@ -534,21 +536,25 @@ function startMatch() {
           <p class="eyebrow">Match · 6th Grade Geography</p>
           <h1>US Capitals</h1>
         </div>
+        <p class="tally" aria-live="polite"><strong id="match-time">0:00</strong><span><span id="match-count">0</span> / 50</span></p>
         <button type="button" class="exit" id="exit">Exit</button>
       </div>
-      <p class="tally" aria-live="polite"><strong id="match-time">0:00</strong><span><span id="match-count">0</span> / 50</span></p>
-      <div class="map-stage" id="map-stage">${matchMarkup()}</div>
-      <p class="how">Drag the capital onto the yellow state.</p>
-      <p class="match-prompt" id="match-prompt"><span id="match-state"></span></p>
-      <p class="match-note" id="match-note" aria-live="polite"></p>
-      <div class="pieces" id="pieces"></div>
-      <section class="done" id="match-done" hidden>
-        <p class="done-kicker">You matched all 50 states.</p>
-        <p class="done-total"><strong id="match-percent">0</strong><span>%</span></p>
-        <p class="match-final-time" id="match-final-time">0:00</p>
-        <button type="button" class="again" id="again">Practice again?</button>
-        <button type="button" class="back" id="back">Back to 6th grade</button>
-      </section>
+      <div class="match-play">
+        <div class="map-stage" id="map-stage">${matchMarkup()}</div>
+        <aside class="match-side">
+          <p class="how" id="match-how">Drag the capital onto the selected state.</p>
+          <p class="match-prompt" id="match-prompt"><span id="match-state"></span></p>
+          <p class="match-note" id="match-note" aria-live="polite"></p>
+          <div class="pieces" id="pieces"></div>
+          <section class="done" id="match-done" hidden>
+            <p class="done-kicker">You matched all 50 states.</p>
+            <p class="done-total"><strong id="match-percent">0</strong><span>%</span></p>
+            <p class="match-final-time" id="match-final-time">0:00</p>
+            <button type="button" class="again" id="again">Practice again?</button>
+            <button type="button" class="back" id="back">Back to 6th grade</button>
+          </section>
+        </aside>
+      </div>
     </main>`;
   const pieces = document.querySelector("#pieces");
   for (const capital of shuffle(STATES.map((state) => state.capital))) {
