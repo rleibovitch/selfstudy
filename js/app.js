@@ -327,7 +327,7 @@ function clearMatch() {
   clearInterval(matchTimer);
   matchTimer = 0;
   match = null;
-  document.querySelectorAll(".piece-ghost").forEach((el) => el.remove());
+  document.querySelectorAll(".piece-ghost, .state-cheer, .confetti").forEach((el) => el.remove());
 }
 
 function capitalOf(name) {
@@ -338,29 +338,100 @@ function statePath(name) {
   return document.querySelector(`.state[data-name="${CSS.escape(name)}"]`);
 }
 
-function selectMatchState(name) {
-  document.querySelectorAll(".state.is-selected").forEach((el) => el.classList.remove("is-selected"));
-  statePath(name).classList.add("is-selected");
-  document.querySelector("#match-state").textContent = name;
-}
+const POSTAL = {
+  Alabama: "AL", Alaska: "AK", Arizona: "AZ", Arkansas: "AR", California: "CA",
+  Colorado: "CO", Connecticut: "CT", Delaware: "DE", Florida: "FL", Georgia: "GA",
+  Hawaii: "HI", Idaho: "ID", Illinois: "IL", Indiana: "IN", Iowa: "IA",
+  Kansas: "KS", Kentucky: "KY", Louisiana: "LA", Maine: "ME", Maryland: "MD",
+  Massachusetts: "MA", Michigan: "MI", Minnesota: "MN", Mississippi: "MS", Missouri: "MO",
+  Montana: "MT", Nebraska: "NE", Nevada: "NV", "New Hampshire": "NH", "New Jersey": "NJ",
+  "New Mexico": "NM", "New York": "NY", "North Carolina": "NC", "North Dakota": "ND", Ohio: "OH",
+  Oklahoma: "OK", Oregon: "OR", Pennsylvania: "PA", "Rhode Island": "RI", "South Carolina": "SC",
+  "South Dakota": "SD", Tennessee: "TN", Texas: "TX", Utah: "UT", Vermont: "VT",
+  Virginia: "VA", Washington: "WA", "West Virginia": "WV", Wisconsin: "WI", Wyoming: "WY",
+};
 
-function overMap(x, y) {
-  const box = document.querySelector("#map-stage").getBoundingClientRect();
-  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-}
-
-function overSelected(x, y) {
-  const path = document.querySelector(".state.is-selected");
+function svgLocal(x, y) {
   const svg = document.querySelector("#us-map");
-  if (!path || !svg) return false;
   const point = svg.createSVGPoint();
   point.x = x;
   point.y = y;
-  const local = point.matrixTransform(svg.getScreenCTM().inverse());
-  if (path.isPointInFill(local)) return true;
-  const box = path.getBoundingClientRect();
-  const pad = 22;
-  return x >= box.left - pad && x <= box.right + pad && y >= box.top - pad && y <= box.bottom + pad;
+  return point.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+function stateAt(x, y) {
+  const svg = document.querySelector("#us-map");
+  if (!svg) return null;
+  const local = svgLocal(x, y);
+  for (const path of svg.querySelectorAll(".state")) {
+    if (path.isPointInFill(local)) return path.dataset.name;
+  }
+  return null;
+}
+
+function highlightState(name) {
+  document.querySelectorAll(".state.is-hot").forEach((el) => {
+    if (el.dataset.name !== name) el.classList.remove("is-hot");
+  });
+  if (name) statePath(name).classList.add("is-hot");
+}
+
+function labelSpot(path) {
+  const box = path.getBBox();
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  let best = null;
+  let bestScore = -Infinity;
+  const cols = 16;
+  const rows = 16;
+  for (let iy = 0; iy <= rows; iy += 1) {
+    for (let ix = 0; ix <= cols; ix += 1) {
+      const x = box.x + (box.width * ix) / cols;
+      const y = box.y + (box.height * iy) / rows;
+      if (!path.isPointInFill(new DOMPoint(x, y))) continue;
+      const pad = Math.min(box.width, box.height) * 0.14;
+      let room = 0;
+      for (const [dx, dy] of [[pad, 0], [-pad, 0], [0, pad], [0, -pad]]) {
+        if (path.isPointInFill(new DOMPoint(x + dx, y + dy))) room += 1;
+      }
+      const score = room * 5 - Math.hypot(x - cx, y - cy) / Math.max(box.width, box.height);
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, y };
+      }
+    }
+  }
+  const point = best || { x: cx, y: cy };
+  const name = path.dataset.name;
+  const words = name.split(" ");
+  let lines = words.length === 2 ? words : [name];
+  const longest = Math.max(...lines.map((line) => line.length));
+  let size = Math.min(box.width / (longest * 0.58), box.height / (lines.length * 1.15), 18);
+  if (size < 7.5) {
+    lines = [POSTAL[name]];
+    size = Math.min(Math.max(box.width / 2.2, 6), box.height * 0.7, 12);
+  }
+  return { x: point.x, y: point.y, size, lines };
+}
+
+function labelStates() {
+  const svg = document.querySelector("#us-map");
+  const ns = "http://www.w3.org/2000/svg";
+  for (const path of svg.querySelectorAll(".state")) {
+    const spot = labelSpot(path);
+    const text = document.createElementNS(ns, "text");
+    text.setAttribute("class", "state-label");
+    text.setAttribute("text-anchor", "middle");
+    text.setAttribute("font-size", String(spot.size));
+    spot.lines.forEach((line, index) => {
+      const tspan = document.createElementNS(ns, "tspan");
+      tspan.textContent = line;
+      tspan.setAttribute("x", String(spot.x));
+      tspan.setAttribute("y", String(spot.y + (index - (spot.lines.length - 1) / 2) * spot.size));
+      text.appendChild(tspan);
+    });
+    svg.appendChild(text);
+  }
 }
 
 function moveGhost(ghost, x, y) {
@@ -374,6 +445,65 @@ function showMatchNote(text, kind) {
   note.className = `match-note ${kind}`;
 }
 
+function cheerFromState(name, text, finale) {
+  const box = statePath(name).getBoundingClientRect();
+  const cheer = document.createElement("p");
+  cheer.className = "state-cheer";
+  cheer.setAttribute("role", "status");
+  cheer.textContent = text;
+  cheer.style.left = `${box.left + box.width / 2}px`;
+  cheer.style.top = `${box.top + box.height / 2}px`;
+  document.body.appendChild(cheer);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) {
+    window.setTimeout(() => cheer.remove(), 1400);
+  } else {
+    cheer.animate(
+      [
+        { transform: "translate(-50%, -40%) scale(0.35)", opacity: 0 },
+        { transform: "translate(-50%, -80%) scale(1.12)", opacity: 1, offset: 0.2 },
+        { transform: "translate(-50%, -140%) scale(1)", opacity: 1, offset: 0.62 },
+        { transform: "translate(-50%, -180%) scale(1)", opacity: 0 },
+      ],
+      { duration: finale ? 1600 : 1100, easing: "ease-out", fill: "forwards" },
+    ).onfinish = () => cheer.remove();
+  }
+  if (finale && !reduce) burstConfetti(box.left + box.width / 2, box.top + box.height / 2);
+}
+
+function burstConfetti(x, y) {
+  const colors = ["#bf0a30", "#ffffff", "#002868"];
+  const layer = document.createElement("div");
+  layer.className = "confetti";
+  layer.setAttribute("aria-hidden", "true");
+  document.body.appendChild(layer);
+  const reach = Math.max(window.innerWidth, window.innerHeight) * 0.55;
+  for (let i = 0; i < 120; i += 1) {
+    const bit = document.createElement("i");
+    const color = colors[i % 3];
+    bit.style.background = color;
+    bit.style.left = `${x}px`;
+    bit.style.top = `${y}px`;
+    bit.style.width = `${6 + Math.random() * 7}px`;
+    bit.style.height = `${9 + Math.random() * 11}px`;
+    layer.appendChild(bit);
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 90 + Math.random() * reach;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist * 0.72 + 40 + Math.random() * 180;
+    const rot = Math.random() * 720 - 360;
+    bit.animate(
+      [
+        { transform: "translate(-50%, -50%) rotate(0deg) scale(0.4)", opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy * 0.45}px)) rotate(${rot * 0.4}deg) scale(1)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${rot}deg) scale(1)`, opacity: 0 },
+      ],
+      { duration: 1400 + Math.random() * 800, easing: "cubic-bezier(.12,.7,.2,1)", fill: "forwards", delay: Math.random() * 80 },
+    );
+  }
+  window.setTimeout(() => layer.remove(), 2500);
+}
+
 function finishMatch() {
   if (!match) return;
   clearInterval(matchTimer);
@@ -382,7 +512,6 @@ function finishMatch() {
   const percent = Math.round((match.hits / match.tries) * 100);
   document.querySelector("#pieces").hidden = true;
   document.querySelector("#match-how").hidden = true;
-  document.querySelector("#match-prompt").hidden = true;
   document.querySelector("#match-note").hidden = true;
   document.querySelector("#match-done").hidden = false;
   document.querySelector("#match-percent").textContent = String(percent);
@@ -390,25 +519,16 @@ function finishMatch() {
   document.querySelector("#exit").hidden = true;
 }
 
-function advanceMatch(name) {
-  statePath(name).classList.remove("is-selected");
-  statePath(name).classList.add("is-done");
-  match.queue.shift();
-  document.querySelector("#match-count").textContent = String(match.hits);
-  if (!match.queue.length) {
-    window.setTimeout(finishMatch, 420);
-    return;
-  }
-  match.current = match.queue[0];
-  selectMatchState(match.current);
-}
-
-function placeCorrect(drag) {
+function placeCorrect(drag, name) {
   match.hits += 1;
   match.tries += 1;
-  const name = match.current;
-  const box = statePath(name).getBoundingClientRect();
-  showMatchNote(nextCheer(), "yay");
+  match.left.delete(name);
+  const path = statePath(name);
+  path.classList.remove("is-hot");
+  path.classList.add("is-done");
+  const box = path.getBoundingClientRect();
+  const finale = match.left.size === 0;
+  cheerFromState(name, nextCheer(), finale);
   drag.piece.classList.add("is-used");
   drag.ghost.animate(
     [
@@ -417,28 +537,19 @@ function placeCorrect(drag) {
     ],
     { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" },
   ).onfinish = () => drag.ghost.remove();
-  advanceMatch(name);
+  document.querySelector("#match-count").textContent = String(match.hits);
+  if (finale) window.setTimeout(finishMatch, 900);
 }
 
 function rejectPiece(drag) {
   match.tries += 1;
   if (navigator.vibrate) navigator.vibrate(70);
-  const stage = document.querySelector("#map-stage");
-  stage.classList.remove("is-err");
-  void stage.offsetWidth;
-  stage.classList.add("is-err");
-  showMatchNote("Err", "err");
+  showMatchNote("Try again", "err");
   const back = drag.piece.getBoundingClientRect();
   const bx = back.left + back.width / 2;
   const by = back.top + back.height / 2;
-  const stateBox = document.querySelector(".state.is-selected").getBoundingClientRect();
-  const sx = stateBox.left + stateBox.width / 2;
-  const sy = stateBox.top + stateBox.height / 2;
-  const dx = drag.x - sx;
-  const dy = drag.y - sy;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = drag.x + (dx / len) * 36;
-  const ny = drag.y + (dy / len) * 36;
+  const nx = drag.x + (drag.x - bx) * 0.08;
+  const ny = drag.y - 28;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) {
     drag.ghost.remove();
@@ -458,12 +569,14 @@ function finishDrop() {
   const drag = match && match.dragging;
   if (!drag) return;
   match.dragging = null;
-  const correct = drag.capital === capitalOf(match.current);
-  if (overSelected(drag.x, drag.y) && correct) {
-    placeCorrect(drag);
+  highlightState(null);
+  const name = stateAt(drag.x, drag.y);
+  const path = name && statePath(name);
+  if (name && !path.classList.contains("is-done") && drag.capital === capitalOf(name)) {
+    placeCorrect(drag, name);
     return;
   }
-  if (overMap(drag.x, drag.y) || overSelected(drag.x, drag.y)) {
+  if (name) {
     rejectPiece(drag);
     return;
   }
@@ -492,6 +605,7 @@ function dragPiece(event, capital) {
     match.dragging.x = ev.clientX;
     match.dragging.y = ev.clientY;
     moveGhost(ghost, ev.clientX, ev.clientY);
+    highlightState(stateAt(ev.clientX, ev.clientY));
   }
   function up(ev) {
     if (ev.pointerId !== event.pointerId) return;
@@ -519,10 +633,8 @@ function startMatch() {
   clearMatch();
   cheerDeck = [];
   lastCheer = "";
-  const queue = shuffle(STATES.map((state) => state.name));
   match = {
-    queue,
-    current: queue[0],
+    left: new Set(STATES.map((state) => state.name)),
     hits: 0,
     tries: 0,
     started: Date.now(),
@@ -542,8 +654,7 @@ function startMatch() {
       <div class="match-play">
         <div class="map-stage" id="map-stage">${matchMarkup()}</div>
         <aside class="match-side">
-          <p class="how" id="match-how">Drag the capital onto the selected state.</p>
-          <p class="match-prompt" id="match-prompt"><span id="match-state"></span></p>
+          <p class="how" id="match-how">Drag a capital onto its state.</p>
           <p class="match-note" id="match-note" aria-live="polite"></p>
           <div class="pieces" id="pieces"></div>
           <section class="done" id="match-done" hidden>
@@ -565,7 +676,7 @@ function startMatch() {
     piece.addEventListener("pointerdown", (event) => dragPiece(event, capital));
     pieces.appendChild(piece);
   }
-  selectMatchState(match.current);
+  labelStates();
   matchTimer = window.setInterval(() => {
     if (!match) return;
     const clock = document.querySelector("#match-time");

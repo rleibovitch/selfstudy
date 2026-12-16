@@ -503,6 +503,7 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .feedback.yay { animation: none; }
   .map-stage.is-err { animation: none; }
+  .confetti { display: none; }
 }
 
 .match-play {
@@ -555,10 +556,14 @@ button {
 
 .state.is-done { fill: #f6d36b; }
 
-.state.is-selected {
-  fill: #ffe56a;
-  stroke: #12325f;
-  stroke-width: 2.5px;
+.state.is-hot { fill: #808080; }
+
+.state-label {
+  fill: #12325f;
+  font-family: Nunito, sans-serif;
+  font-weight: 800;
+  pointer-events: none;
+  user-select: none;
 }
 
 .match-prompt {
@@ -577,8 +582,47 @@ button {
   font-size: 26px;
 }
 
-.match-note.yay { color: #ffe56a; }
+.match-note.yay {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
 .match-note.err { color: #ffb4b4; }
+
+.state-cheer {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  pointer-events: none;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: clamp(40px, 5vw, 76px);
+  font-weight: 700;
+  line-height: 1;
+  color: #ffe56a;
+  -webkit-text-stroke: 7px #12325f;
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confetti i {
+  position: fixed;
+  display: block;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px rgba(18, 50, 95, 0.28);
+}
 
 .pieces {
   flex: 1 1 auto;
