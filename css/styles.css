@@ -550,7 +550,9 @@ button {
 .state {
   fill: #d9e4f0;
   stroke: #1e4d38;
-  stroke-width: 1px;
+  stroke-width: 1.15px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 
@@ -564,6 +566,32 @@ button {
   font-weight: 800;
   pointer-events: none;
   user-select: none;
+}
+
+.state-label.callout {
+  font-size: 15px;
+  text-anchor: start;
+  dominant-baseline: middle;
+  stroke: #d7f1fa;
+  stroke-width: 4px;
+  paint-order: stroke fill;
+}
+
+.leader {
+  fill: none;
+  stroke: #12325f;
+  stroke-width: 1.25px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.leader-dot {
+  fill: #12325f;
+  stroke: #fffaf2;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 
 .match-prompt {

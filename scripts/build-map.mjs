@@ -15,82 +15,6 @@ const NAMES = [
   "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming",
 ];
 
-function perpDistance(p, a, b) {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const mag = Math.hypot(dx, dy) || 1;
-  return Math.abs(dy * p[0] - dx * p[1] + b[0] * a[1] - b[1] * a[0]) / mag;
-}
-
-function rdp(points, tol) {
-  if (points.length < 3) return points.slice();
-  let max = 0;
-  let idx = 0;
-  const a = points[0];
-  const b = points[points.length - 1];
-  for (let i = 1; i < points.length - 1; i++) {
-    const d = perpDistance(points[i], a, b);
-    if (d > max) {
-      max = d;
-      idx = i;
-    }
-  }
-  if (max > tol) {
-    const left = rdp(points.slice(0, idx + 1), tol);
-    const right = rdp(points.slice(idx), tol);
-    return left.slice(0, -1).concat(right);
-  }
-  return [a, b];
-}
-
-function simplifyRing(ring, tol) {
-  const open =
-    ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]
-      ? ring.slice(0, -1)
-      : ring.slice();
-  if (open.length < 8) return [...open, open[0]];
-  let far = 0;
-  let farAt = 1;
-  for (let i = 1; i < open.length; i++) {
-    const d = Math.hypot(open[i][0] - open[0][0], open[i][1] - open[0][1]);
-    if (d > far) {
-      far = d;
-      farAt = i;
-    }
-  }
-  const left = rdp(open.slice(0, farAt + 1), tol);
-  const right = rdp(open.slice(farAt).concat([open[0]]), tol);
-  const simplified = left.slice(0, -1).concat(right.slice(0, -1));
-  if (simplified.length < 4) return [...open, open[0]];
-  return [...simplified, simplified[0]];
-}
-
-function bounds(rings) {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const ring of rings) {
-    for (const [lon, lat] of ring) {
-      minX = Math.min(minX, lon);
-      maxX = Math.max(maxX, lon);
-      minY = Math.min(minY, lat);
-      maxY = Math.max(maxY, lat);
-    }
-  }
-  return Math.hypot(maxX - minX, maxY - minY) || 1;
-}
-
-function simplifyGeometry(geometry) {
-  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
-  const flat = polygons.flat();
-  const tol = Math.min(0.35, Math.max(0.03, bounds(flat) * 0.012));
-  const simplified = polygons
-    .map((poly) => poly.map((ring) => simplifyRing(ring, tol)).filter((ring) => ring.length > 3))
-    .filter((poly) => poly.length);
-  return { type: "MultiPolygon", coordinates: simplified };
-}
-
 const topo = JSON.parse(readFileSync(join(root, "us-atlas-10m.json"), "utf8"));
 const collection = feature(topo, topo.objects.states);
 const wanted = new Set(NAMES);
@@ -99,7 +23,7 @@ const features = collection.features
   .map((item) => ({
     type: "Feature",
     properties: { name: item.properties.name },
-    geometry: simplifyGeometry(item.geometry),
+    geometry: item.geometry,
   }));
 
 if (features.length !== 50) {
@@ -109,12 +33,35 @@ if (features.length !== 50) {
 }
 
 const map = { type: "FeatureCollection", features };
-const width = 960;
+const width = 1120;
 const height = 600;
-const projection = geoAlbersUsa().fitSize([width, height], map);
-const path = geoPath(projection);
+const projection = geoAlbersUsa().fitExtent(
+  [
+    [12, 16],
+    [900, 584],
+  ],
+  map,
+);
+
+function roundedPath(featureItem) {
+  const parts = [];
+  const context = {
+    moveTo(x, y) {
+      parts.push(`M${x.toFixed(1)},${y.toFixed(1)}`);
+    },
+    lineTo(x, y) {
+      parts.push(`L${x.toFixed(1)},${y.toFixed(1)}`);
+    },
+    closePath() {
+      parts.push("Z");
+    },
+  };
+  geoPath(projection, context)(featureItem);
+  return parts.join("");
+}
+
 const states = features
-  .map((item) => ({ name: item.properties.name, d: path(item) }))
+  .map((item) => ({ name: item.properties.name, d: roundedPath(item) }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
 if (states.some((state) => !state.d)) throw new Error("A state path failed to project");

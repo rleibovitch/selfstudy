@@ -414,24 +414,86 @@ function labelSpot(path) {
   return { x: point.x, y: point.y, size, lines };
 }
 
-function labelStates() {
-  const svg = document.querySelector("#us-map");
+const CALLOUT = new Set([
+  "Connecticut",
+  "Delaware",
+  "Maryland",
+  "Massachusetts",
+  "New Hampshire",
+  "New Jersey",
+  "Rhode Island",
+  "Vermont",
+]);
+
+function drawInsideLabel(svg, spot) {
   const ns = "http://www.w3.org/2000/svg";
-  for (const path of svg.querySelectorAll(".state")) {
-    const spot = labelSpot(path);
+  const text = document.createElementNS(ns, "text");
+  text.setAttribute("class", "state-label");
+  text.setAttribute("text-anchor", "middle");
+  text.setAttribute("font-size", String(spot.size));
+  spot.lines.forEach((line, index) => {
+    const tspan = document.createElementNS(ns, "tspan");
+    tspan.textContent = line;
+    tspan.setAttribute("x", String(spot.x));
+    tspan.setAttribute("y", String(spot.y + (index - (spot.lines.length - 1) / 2) * spot.size));
+    text.appendChild(tspan);
+  });
+  svg.appendChild(text);
+}
+
+function drawCallouts(svg, items) {
+  const ns = "http://www.w3.org/2000/svg";
+  items.sort((a, b) => a.y - b.y);
+  const gap = 22;
+  for (const item of items) item.labelY = item.y;
+  for (let i = 1; i < items.length; i += 1) {
+    items[i].labelY = Math.max(items[i].labelY, items[i - 1].labelY + gap);
+  }
+  const overflow = items[items.length - 1].labelY - 572;
+  if (overflow > 0) {
+    for (const item of items) item.labelY -= overflow;
+  }
+  if (items[0].labelY < 28) {
+    const shift = 28 - items[0].labelY;
+    for (const item of items) item.labelY += shift;
+  }
+  const labelX = 924;
+  for (const item of items) {
+    const x2 = labelX - 8;
+    const line = document.createElementNS(ns, "path");
+    line.setAttribute("class", "leader");
+    line.setAttribute(
+      "d",
+      `M${item.x.toFixed(1)},${item.y.toFixed(1)} L${x2.toFixed(1)},${item.labelY.toFixed(1)}`,
+    );
+    svg.appendChild(line);
+    const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("class", "leader-dot");
+    dot.setAttribute("cx", String(item.x));
+    dot.setAttribute("cy", String(item.y));
+    dot.setAttribute("r", "2.6");
+    svg.appendChild(dot);
     const text = document.createElementNS(ns, "text");
-    text.setAttribute("class", "state-label");
-    text.setAttribute("text-anchor", "middle");
-    text.setAttribute("font-size", String(spot.size));
-    spot.lines.forEach((line, index) => {
-      const tspan = document.createElementNS(ns, "tspan");
-      tspan.textContent = line;
-      tspan.setAttribute("x", String(spot.x));
-      tspan.setAttribute("y", String(spot.y + (index - (spot.lines.length - 1) / 2) * spot.size));
-      text.appendChild(tspan);
-    });
+    text.setAttribute("class", "state-label callout");
+    text.setAttribute("x", String(labelX));
+    text.setAttribute("y", String(item.labelY));
+    text.textContent = item.name;
     svg.appendChild(text);
   }
+}
+
+function labelStates() {
+  const svg = document.querySelector("#us-map");
+  const callouts = [];
+  for (const path of svg.querySelectorAll(".state")) {
+    const spot = labelSpot(path);
+    if (CALLOUT.has(path.dataset.name)) {
+      callouts.push({ name: path.dataset.name, x: spot.x, y: spot.y });
+      continue;
+    }
+    drawInsideLabel(svg, spot);
+  }
+  if (callouts.length) drawCallouts(svg, callouts);
 }
 
 function moveGhost(ghost, x, y) {
