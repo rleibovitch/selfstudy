@@ -23,6 +23,9 @@ const CATALOG = [
 const app = document.querySelector("#app");
 
 let order = [];
+let places = [];
+let missed = [];
+let round = "full";
 let index = 0;
 let score = 0;
 let locked = false;
@@ -82,10 +85,15 @@ function fillPocket(pocket, color) {
   pocket.style.setProperty("--ball", color);
 }
 
-function markMiss(place) {
+function flipPocket(place, kind) {
   const pocket = pocketForPlace(place);
   if (!pocket) return;
-  pocket.classList.add("missed");
+  pocket.classList.remove("missed", "checked", "missed-red");
+  pocket.classList.add(kind);
+}
+
+function markMiss(place) {
+  flipPocket(place, "missed");
 }
 
 function dropBall(place) {
@@ -134,7 +142,9 @@ function distractors(state) {
 function showQuestion() {
   locked = false;
   const state = order[index];
+  document.querySelector("#progress-label").textContent = round === "review" ? "Missed" : "State";
   document.querySelector("#progress").textContent = String(index + 1);
+  document.querySelector("#round-total").textContent = String(order.length);
   document.querySelector("#state-name").textContent = state.name;
   document.querySelector("#map").innerHTML = mapSvg(state);
   const feedback = document.querySelector("#feedback");
@@ -169,18 +179,27 @@ function choose(pick, state) {
     else if (button.dataset.capital === pick) button.classList.add("is-wrong");
   }
   const feedback = document.querySelector("#feedback");
-  const place = index + 1;
+  const place = round === "review" ? places[index] : index + 1;
   if (correct) {
     feedback.textContent = "Yay!";
     feedback.className = "feedback yay";
     score += 1;
     document.querySelector("#score").textContent = String(score);
-    dropBall(place);
+    if (round === "review") {
+      flipPocket(place, "checked");
+      missed = missed.filter((item) => item.place !== place);
+    } else {
+      dropBall(place);
+    }
     later(780, advance);
   } else {
     feedback.textContent = `The capital is ${state.capital}.`;
     feedback.className = "feedback miss";
-    markMiss(place);
+    if (round === "review") flipPocket(place, "missed-red");
+    else {
+      missed.push({ state, place });
+      markMiss(place);
+    }
     later(1700, advance);
   }
 }
@@ -190,9 +209,27 @@ function showResults() {
   document.querySelector("#how").hidden = true;
   const done = document.querySelector("#done");
   done.hidden = false;
+  document.querySelector("#done-kicker").textContent = round === "review" ? "That's the states you missed." : "That's all 50 states.";
   document.querySelector("#final-score").textContent = String(score);
   document.querySelector("#perfect").hidden = score !== 50;
+  document.querySelector("#review").hidden = missed.length === 0;
   document.querySelector("#exit").hidden = true;
+}
+
+function startReview() {
+  roundToken += 1;
+  const queue = missed.slice();
+  order = queue.map((item) => item.state);
+  places = queue.map((item) => item.place);
+  index = 0;
+  round = "review";
+  locked = false;
+  document.querySelector("#card").hidden = false;
+  document.querySelector("#done").hidden = true;
+  document.querySelector("#how").hidden = false;
+  document.querySelector("#how").textContent = "Practice the states you missed.";
+  document.querySelector("#exit").hidden = false;
+  showQuestion();
 }
 
 function pocketMarkup() {
@@ -204,6 +241,9 @@ function pocketMarkup() {
 function startGame() {
   roundToken += 1;
   order = shuffle(STATES);
+  places = [];
+  missed = [];
+  round = "full";
   index = 0;
   score = 0;
   locked = false;
@@ -221,16 +261,17 @@ function startGame() {
       <div class="tray" id="tray">${pocketMarkup()}</div>
       <p class="how" id="how">A right answer drops a ball.</p>
       <section class="card" id="card">
-        <p class="progress">State <span id="progress">1</span> of 50</p>
+        <p class="progress"><span id="progress-label">State</span> <span id="progress">1</span> of <span id="round-total">50</span></p>
         <h2>What is the capital of <span class="state-name" id="state-name"></span>?</h2>
         <div class="map" id="map"></div>
         <p class="feedback" id="feedback" aria-live="polite"></p>
         <div class="answers" id="answers"></div>
       </section>
       <section class="done" id="done" hidden>
-        <p class="done-kicker">That's all 50 states.</p>
+        <p class="done-kicker" id="done-kicker">That's all 50 states.</p>
         <p class="done-total"><strong id="final-score">0</strong><span> / 50</span></p>
         <p class="perfect" id="perfect" hidden>Perfect score.</p>
+        <button type="button" class="review" id="review" hidden>Want to practice the States you missed?</button>
         <button type="button" class="again" id="again">Practice again?</button>
         <button type="button" class="back" id="back">Back to 6th grade</button>
       </section>
@@ -239,6 +280,7 @@ function startGame() {
     roundToken += 1;
     renderHome();
   });
+  document.querySelector("#review").addEventListener("click", startReview);
   document.querySelector("#again").addEventListener("click", startGame);
   document.querySelector("#back").addEventListener("click", renderHome);
   showQuestion();
