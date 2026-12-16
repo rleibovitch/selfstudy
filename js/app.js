@@ -1,6 +1,7 @@
 const COLS = 10;
 const ROWS = 5;
 const BALL = "#f6d36b";
+const CHEER_DECK = ["Yay!", "Yay!", "Way to go!", "Woohoo!", "That's right!", "You got it!"];
 
 const CATALOG = [
   {
@@ -30,6 +31,22 @@ let index = 0;
 let score = 0;
 let locked = false;
 let roundToken = 0;
+let cheerDeck = [];
+let lastCheer = "";
+
+function nextCheer() {
+  if (cheerDeck.length === 0) {
+    cheerDeck = shuffle(CHEER_DECK);
+    const next = cheerDeck[cheerDeck.length - 1];
+    if (next === lastCheer) {
+      const swap = cheerDeck.findIndex((cheer) => cheer !== lastCheer);
+      const top = cheerDeck.length - 1;
+      [cheerDeck[top], cheerDeck[swap]] = [cheerDeck[swap], cheerDeck[top]];
+    }
+  }
+  lastCheer = cheerDeck.pop();
+  return lastCheer;
+}
 
 function shuffle(list) {
   const items = list.slice();
@@ -181,7 +198,7 @@ function choose(pick, state) {
   const feedback = document.querySelector("#feedback");
   const place = round === "review" ? places[index] : index + 1;
   if (correct) {
-    feedback.textContent = "Yay!";
+    feedback.textContent = nextCheer();
     feedback.className = "feedback yay";
     score += 1;
     document.querySelector("#score").textContent = String(score);
@@ -247,6 +264,8 @@ function startGame() {
   index = 0;
   score = 0;
   locked = false;
+  cheerDeck = [];
+  lastCheer = "";
   app.className = "cabinet";
   app.innerHTML = `
     <main class="game">
