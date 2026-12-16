@@ -136,7 +136,7 @@ function dropBall(place) {
 }
 
 function distractors(state) {
-  return shuffle(STATES.filter((item) => item.capital !== state.capital).map((item) => item.capital)).slice(0, 4);
+  return shuffle(STATES.filter((item) => item.capital !== state.capital).map((item) => item.capital)).slice(0, 3);
 }
 
 function showQuestion() {
